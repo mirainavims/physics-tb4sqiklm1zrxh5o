@@ -21,6 +21,7 @@ img.fig.big{max-width:none;width:100%}
 .nav{display:flex;gap:8px;justify-content:space-between;margin:18px 0}
 table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}
 .small{font-size:13px;color:#555}
+#scratchwrap{display:none;margin:10px 0}#scratchwrap.open{display:block}
 canvas#scratch{width:100%;height:340px;border:1px solid #999;border-radius:8px;touch-action:none;background:#fff}
 .choice:disabled{color:#111;opacity:1;cursor:default}
 details{margin:10px 0}summary{cursor:pointer;font-weight:bold}
@@ -66,6 +67,7 @@ function show(i,j=0,keepScroll=false){
    h+=`<button class="choice ${cls}" ${r?'disabled':''} onclick="ans(${i},${j},'${c.label}')">${esc(c.label)}　${fmt(c.text)}</button>`;
  });
  if(r)h+=`<div class="exp">${r.ok?'正解':'不正解'}（答え ${esc(q.answer)}）<br>${fmt(q.explanation)}</div><button onclick="retry(${i},${j})">解き直す</button>`;
+ h+=`<p><button onclick="toggleScratch(${i})" id="scratchbtn">計算スペースを開く</button></p><div id="scratchwrap"><canvas id="scratch" width="1000" height="520"></canvas><p><button onclick="erase=!erase;this.textContent=erase?'ペンに戻す':'消しゴム'">消しゴム</button> <button onclick="clearScratch(${i})">全部消す</button></p></div>`;
  h+=`<details><summary>途中式をAIにみてもらう</summary>
  <p class="small">途中式をそのまま打つ（Apple Pencilの手書き入力でもOK）か、メモのスクショ／写真を選ぶと、どこで間違えたか分析する。Gemini APIキーはこの端末にだけ保存される。</p>
  <p><textarea id="worktext" rows="5" placeholder="途中式をここに" style="font:inherit;padding:8px;width:90%"></textarea></p>
@@ -78,6 +80,12 @@ function show(i,j=0,keepScroll=false){
  h+=`<div class="nav"><button ${prev?'':'disabled'} onclick="${prev}">← 前</button><button ${next?'':'disabled'} onclick="${next}">次 →</button></div>`;
  document.getElementById('app').innerHTML=h;
  if(keepScroll)window.scrollTo(0,y);else window.scrollTo(0,0);
+}
+function toggleScratch(i){
+ const w=document.getElementById('scratchwrap');const b=document.getElementById('scratchbtn');
+ const open=w.classList.toggle('open');
+ b.textContent=open?'計算スペースを閉じる':'計算スペースを開く';
+ if(open)setupScratch(i);
 }
 function setupScratch(i){
  const cv=document.getElementById('scratch');if(!cv)return;const ctx=cv.getContext('2d');
