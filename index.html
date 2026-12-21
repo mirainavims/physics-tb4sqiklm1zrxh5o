@@ -72,7 +72,7 @@ function show(i,j=0,keepScroll=false){
  <p class="small">途中式をそのまま打つ（Apple Pencilの手書き入力でもOK）か、メモのスクショ／写真を選ぶと、どこで間違えたか分析する。Gemini APIキーはこの端末にだけ保存される。</p>
  <p><textarea id="worktext" rows="5" placeholder="途中式をここに" style="font:inherit;padding:8px;width:90%"></textarea></p>
  <p><button onclick="aiCheckText(${i},${j})">打った途中式を分析</button></p>
- <p><input id="gkey" type="password" placeholder="Gemini APIキー" style="font:inherit;padding:8px;width:80%" value="${esc(localStorage.getItem('physics-gemini-key')||'')}"></p>
+ <p><input id="gkey" type="password" placeholder="Gemini APIキー" style="font:inherit;padding:8px;width:80%" value="${esc(localStorage.getItem('physics-gemini-key')||localStorage.getItem('mirai_navi_gemini_key')||'')}"></p>
  <p><input type="file" accept="image/*" onchange="aiCheck(${i},${j},this)"></p>
  <div id="airesult" class="exp" style="display:none"></div></details>`;
  const prev=j>0?`show(${i},${j-1})`:(i>0?`show(${i-1},DATA[${i-1}].subquestions.length-1)`:'');
@@ -116,12 +116,12 @@ async function aiSend(parts,out){
  localStorage.setItem('physics-gemini-key',key);
  out.textContent='分析中…';
  try{
-  const resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(key),{
-   method:'POST',headers:{'Content-Type':'application/json'},
+  const resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{
+   method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
    body:JSON.stringify({contents:[{parts}]})
   });
-  const data=await resp.json();
-  if(!resp.ok)throw new Error(data.error?.message||resp.status);
+  const data=await resp.json().catch(()=>null);
+  if(!resp.ok)throw new Error(data?.error?.message||('HTTP '+resp.status));
   out.innerHTML=fmt(data.candidates?.[0]?.content?.parts?.map(x=>x.text||'').join('')||'結果が空でした');
  }catch(e){out.textContent='エラー: '+e.message}
 }
