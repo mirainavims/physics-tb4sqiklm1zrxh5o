@@ -33,7 +33,29 @@ details{margin:10px 0}summary{cursor:pointer;font-weight:bold}
 let DATA=[];
 let state=JSON.parse(localStorage.getItem('physics-basic-v1')||'{}');
 let cur=state.last??null;
-function save(){state.last=cur;localStorage.setItem('physics-basic-v1',JSON.stringify(state))}
+let sbUser=null,saveTimer=null;
+function save(){state.last=cur;state.updatedAt=Date.now();localStorage.setItem('physics-basic-v1',JSON.stringify(state));cloudSave()}
+function cloudSave(){
+ if(!sb||!sbUser)return;
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(async()=>{
+  try{await sb.from('physics_progress').upsert({user_id:sbUser.id,email:sbUser.email,state:state,updated_at:new Date().toISOString()})}catch(e){}
+ },800);
+}
+async function cloudLoad(){
+ try{
+  const {data,error}=await sb.from('physics_progress').select('state').eq('user_id',sbUser.id).maybeSingle();
+  if(error||!data||!data.state)return;
+  const cloud=data.state;
+  // 解答は両方を合わせる（どちらかで解いた分を失わない）。lastは新しい方。
+  const merged={...cloud,...state};
+  Object.keys(cloud).forEach(k=>{if(!(k in state))merged[k]=cloud[k]});
+  if((cloud.updatedAt||0)>(state.updatedAt||0))merged.last=cloud.last;
+  state=merged;
+  if(state.last!=null)cur=state.last;
+  localStorage.setItem('physics-basic-v1',JSON.stringify(state));
+ }catch(e){}
+}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmt(s){return esc(s).replace(/\n/g,'<br>')}
 function stats(){let done=0,ok=0,total=0;DATA.forEach((p,i)=>p.subquestions.forEach((q,j)=>{total++;const r=state[i+'-'+j];if(r){done++;if(r.ok)ok++}}));return{done,ok,total}}
@@ -116,7 +138,7 @@ async function aiSend(parts,out){
  localStorage.setItem('physics-gemini-key',key);
  out.textContent='分析中…';
  try{
-  const resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{
+  const resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{
    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
    body:JSON.stringify({contents:[{parts}]})
   });
@@ -164,6 +186,7 @@ async function gate(){
   gateShow('<h2>本人限定</h2><p class="small">このアカウントでは開けません。本人のGoogleアカウントでログインし直してください。</p><p><button onclick="logout()">ログアウト</button></p>');
   return;
  }
+ sbUser=session.user;
  gateShow('<p>問題を読み込み中…</p>');
  const {data:blob,error}=await sb.storage.from('info-data').download('physics.json');
  if(error||!blob){
@@ -178,6 +201,7 @@ async function gate(){
   gateShow('<h2>問題データを開けませんでした</h2><p class="small">'+esc(e.message)+'</p><p><button onclick="gate()">再試行</button></p>');
   return;
  }
+ await cloudLoad();
  init();
 }
 function init(){if(cur!=null&&DATA[cur])show(cur);else list()}
